@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anotasi Multi-Label — Tim</title>
+<style>
+  :root{
+    --ink:#1c2024;--muted:#6b7280;--line:#e4e1d8;--paper:#f6f4ee;
+    --card:#fff;--accent:#0e8c7f;--warn:#c2772a;--bad:#c0392b;
+    --shadow:0 1px 0 rgba(0,0,0,.04),0 8px 24px -12px rgba(0,0,0,.18);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  header{position:sticky;top:0;z-index:5;background:var(--paper);
+    border-bottom:1px solid var(--line);padding:10px 16px;display:flex;
+    gap:10px;align-items:center;flex-wrap:wrap}
+  h1{font-size:15px;margin:0;font-weight:680}
+  .sub{color:var(--muted);font-size:12px}
+  .spacer{flex:1}
+  button,select,input{font:inherit;border:1px solid var(--line);background:var(--card);
+    color:var(--ink);border-radius:9px;padding:7px 11px}
+  button{cursor:pointer}
+  button:hover{border-color:#cfccc2}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input.name{width:130px}
+  input.url{width:min(420px,60vw)}
+  input.num{width:64px;text-align:center}
+  .status{font-size:12px;color:var(--muted)}
+  .status.ok{color:var(--accent)} .status.err{color:var(--bad)}
+  .progress{font-size:12px;color:var(--muted)} .progress b{color:var(--ink)}
+  main{max-width:760px;margin:24px auto;padding:0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--shadow);padding:22px}
+  .meta{display:flex;gap:9px;align-items:center;color:var(--muted);font-size:12.5px;
+    margin-bottom:12px;flex-wrap:wrap}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+  .stars{color:var(--warn);letter-spacing:1px}
+  .review{font-size:19px;line-height:1.5;min-height:84px;white-space:pre-wrap;margin:2px 0 18px}
+  .labels{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);
+    border-radius:11px;padding:9px 12px;cursor:pointer;user-select:none}
+  .chip .dot{width:10px;height:10px;border-radius:50%}
+  .chip .num{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+  .chip.on{border-color:var(--ink);background:#fbfaf7}
+  .chip.on .name{font-weight:650}
+  .nav{display:flex;gap:10px;align-items:center;margin-top:20px}
+  .idx{font-size:13px;color:var(--muted)}
+  .vbadge{margin-left:auto;font-size:12px;border-radius:999px;padding:4px 11px;border:1px solid var(--line)}
+  .vbadge.yes{background:#e9f6f1;border-color:#bfe5da;color:#0a6c61}
+  .vbadge.no{background:#fdf3e7;border-color:#f0d8b6;color:#9a5b18}
+  .empty{text-align:center;color:var(--muted);padding:60px 20px}
+  .hint{margin-top:16px;color:var(--muted);font-size:12px;text-align:center}
+  kbd{font-family:ui-monospace,monospace;background:#fff;border:1px solid var(--line);
+    border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:11px}
+
+  /* --- Tambahan CSS untuk Modal Statistik --- */
+  .modal {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5); z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-content {
+    width: 90%; max-width: 400px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: bold; font-size: 16px;
+  }
+  .stat-row {
+    display: flex; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-name { font-weight: 600; }
+  .stat-count { color: var(--muted); }
+  .stat-count b { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Anotasi Multi-Label</h1><div class="sub">Database: Google Sheets</div></div>
+  <div class="spacer"></div>
+  <input class="name" id="name" placeholder="Nama kamu">
+  <select id="filter">
+    <option value="mine_pending">Tugasku (Belum Selesai)</option>
+    <option value="mine">Tugasku (Semua)</option>
+    <option value="unassigned">Belum diambil</option>
+    <option value="unverified">Belum diverifikasi</option>
+    <option value="multi">Multi-label (≥2)</option>
+    <option value="all">Semua</option>
+  </select>
+  <input class="num" id="claimN" type="number" min="1" value="100" title="Jumlah baris diklaim">
+  <button id="claim">Klaim</button>
+  <button id="refresh">Segarkan</button>
+  <button id="stats">Statistik tim</button>
+  <span class="status" id="status">Belum terhubung</span>
+  <span class="progress" id="progress"></span>
+</header>
+
+<main>
+  <div id="setup" class="empty">
+    <p>Tempel URL Web App Apps Script (diakhiri <span class="mono">/exec</span>):</p>
+    <p><input class="url mono" id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec">
+       <button class="primary" id="connect">Sambungkan</button></p>
+    <p class="sub">Developer cukup mengisi <span class="mono">API_URL</span> di kode agar
+       teman-teman tidak perlu menempelnya.</p>
+  </div>
+
+  <div id="stage" class="card" style="display:none">
+    <div class="meta">
+      <span class="pill mono" id="rownum">#0</span>
+      <span class="pill">Rating: <span class="stars" id="stars"></span></span>
+      <span class="pill" id="cat">—</span>
+      <span class="pill" id="who">—</span>
+      <span class="vbadge no" id="vbadge">Belum diverifikasi</span>
+    </div>
+    <div class="review" id="review"></div>
+    <div class="labels" id="labels"></div>
+    <div class="nav">
+      <button id="prev">← Sebelumnya</button>
+      <button id="next">Berikutnya →</button>
+      <span class="idx" id="idx"></span>
+    </div>
+    <div class="hint">
+      <kbd>1</kbd>–<kbd>7</kbd> label · <kbd>←</kbd><kbd>→</kbd> navigasi ·
+      <kbd>Enter</kbd> verifikasi &amp; lanjut · disimpan otomatis ke Sheet
+    </div>
+  </div>
+
+  <div id="statsModal" class="modal" style="display:none">
+    <div class="card modal-content">
+      <div class="modal-header">
+        <span>Statistik Tim</span>
+        <button onclick="document.getElementById('statsModal').style.display='none'">Tutup</button>
+      </div>
+      <div id="statsBody">
+        </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// === Isi ini sekali agar teman tidak perlu menempel URL ===
+let API_URL = "https://script.google.com/macros/s/AKfycbw7Px4wgz_x-eWGRq6BxxaaRn1GiVtjeZ_nTSuI_HiegQ7zjC71s13wOrp_KuBwQCAfjw/exec";
+
+const LABELS = [
+  {key:'Apresiasi_Positif', name:'Apresiasi', color:'#1f9d6b'},
+  {key:'Masalah_Produk',    name:'Produk',    color:'#d1495b'},
+  {key:'Masalah_Logistik',  name:'Logistik',  color:'#e07a1f'},
+  {key:'Masalah_Pelayanan', name:'Pelayanan', color:'#b5179e'},
+  {key:'Kendala_Transaksi', name:'Transaksi', color:'#7048e8'},
+  {key:'Retur_Batal',       name:'Retur/Batal',color:'#3a86ff'},
+  {key:'Lainnya_Netral',    name:'Netral',    color:'#6b7280'},
+];
+const NEUTRAL='Lainnya_Netral';
+
+let rows=[], view=[], pos=0, saveTimer=null, dirtyId=null;
+const $=id=>document.getElementById(id);
+const myName=()=> $('name').value.trim();
+
+function setStatus(t,cls){ const s=$('status'); s.textContent=t; s.className='status '+(cls||''); }
+
+/* ---------- API ---------- */
+async function apiGet(){
+  const res=await fetch(API_URL);
+  return res.json();
+}
+async function apiPost(payload){
+  const res=await fetch(API_URL,{method:'POST',
+    headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(payload)});
+  return res.json();
+}
+
+async function load(){
+  setStatus('Memuat…');
+  try{
+    const data=await apiGet();
+    rows=data.rows||[];
+    rows.forEach(r=>{ LABELS.forEach(l=>r[l.key]=Number(r[l.key])?1:0);
+                      r.verified=Number(r.verified)?1:0; r.petugas=r.petugas||''; });
+    $('setup').style.display='none'; $('stage').style.display='block';
+    applyFilter(); setStatus('Terhubung','ok');
+  }catch(err){ setStatus('Gagal memuat (cek URL & deploy)','err'); }
+}
+
+/* ---------- filter & render ---------- */
+function applyFilter(){
+  const m=$('filter').value, me=myName();
+  view=rows.map((_,i)=>i).filter(i=>{
+    const r=rows[i];
+    if(m==='mine_pending')return r.petugas===me && me!=='' && !r.verified;
+    if(m==='mine')        return r.petugas===me && me!=='';
+    if(m==='unassigned')  return !r.petugas.trim();
+    if(m==='unverified')  return !r.verified;
+    if(m==='multi')       return LABELS.filter(l=>l.key!==NEUTRAL).reduce((s,l)=>s+r[l.key],0)>=2;
+    return true;
+  });
+  pos=0; render();
+}
+$('filter').addEventListener('change',applyFilter);
+$('name').addEventListener('change',()=>{ applyFilter(); updateProgress(); });
+$('name').addEventListener('input', updateProgress); // Real-time update
+
+function buildChips(){
+  const w=$('labels'); w.innerHTML='';
+  LABELS.forEach((l,k)=>{
+    const c=document.createElement('div'); c.className='chip'; c.dataset.key=l.key;
+    c.innerHTML=`<span class="dot" style="background:${l.color}"></span>
+      <span class="name">${l.name}</span><span class="num mono">${k+1}</span>`;
+    c.onclick=()=>toggle(l.key); w.appendChild(c);
+  });
+}
+buildChips();
+
+const cur=()=> view.length? rows[view[pos]] : null;
+
+function render(){
+  const r=cur(), total=view.length;
+  if(!r){ $('review').textContent=''; $('idx').textContent='Tidak ada baris pada filter ini.';
+    document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on')); updateProgress(); return; }
+  $('rownum').textContent='#'+r.row_id;
+  $('review').textContent=r.text||'(kosong)';
+  const rt=parseInt(r.rating)||0;
+  $('stars').textContent='★'.repeat(rt)+'☆'.repeat(Math.max(0,5-rt));
+  $('cat').textContent=r.category||'—';
+  $('who').textContent='Petugas: '+(r.petugas||'—');
+  document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on', r[c.dataset.key]===1));
+  const vb=$('vbadge'); vb.textContent=r.verified?'Diverifikasi':'Belum diverifikasi';
+  vb.className='vbadge '+(r.verified?'yes':'no');
+  $('idx').textContent=`${pos+1} / ${total}`;
+  $('prev').disabled=pos<=0; $('next').disabled=pos>=total-1;
+  updateProgress();
+}
+
+function updateProgress(){
+  const totalVerif = rows.filter(r => r.verified).length;
+  const totalRows = rows.length;
+  const me = myName();
+  
+  let myText = '';
+  if (me !== '') {
+    // Ambil semua baris yang petugasnya adalah nama yang diketik
+    const myRows = rows.filter(r => r.petugas === me);
+    const myTotal = myRows.length;
+    const myVerif = myRows.filter(r => r.verified).length;
+    const mySisa = myTotal - myVerif;
+    
+    // Teks khusus untuk progres pribadi
+    myText = ` · <b>${me}</b>: ${myVerif} selesai / ${myTotal} klaim (sisa ${mySisa})`;
+  }
+  
+  $('progress').innerHTML = `Global: <b>${totalVerif}</b>/${totalRows} verif${myText}`;
+}
+
+/* ---------- editing + autosave ---------- */
+function toggle(key){
+  const r=cur(); if(!r) return;
+  if(key===NEUTRAL){ const on=r[NEUTRAL]!==1; LABELS.forEach(l=>r[l.key]=0); r[NEUTRAL]=on?1:0; }
+  else{ r[key]=r[key]?0:1; if(r[key]) r[NEUTRAL]=0; }
+  if(!r.petugas.trim() && myName()) r.petugas=myName();  // klaim otomatis saat diedit
+  r.verified=1; render(); scheduleSave(r);
+}
+function scheduleSave(r){
+  dirtyId=r.row_id; setStatus('Menyimpan…');
+  clearTimeout(saveTimer); saveTimer=setTimeout(()=>flushSave(r),700);
+}
+async function flushSave(r){
+  try{ await apiPost({action:'save',row:r}); if(dirtyId===r.row_id){ setStatus('Tersimpan ✓','ok'); dirtyId=null; } }
+  catch(e){ setStatus('Gagal simpan','err'); }
+}
+function move(d){
+  const r=cur(); if(dirtyId&&r){ clearTimeout(saveTimer); flushSave(r); }
+  const n=pos+d; if(n>=0&&n<view.length){ pos=n; render(); }
+}
+$('prev').onclick=()=>move(-1);
+$('next').onclick=()=>move(1);
+
+/* ---------- claim & refresh ---------- */
+$('claim').onclick=async()=>{
+  if(!myName()){ setStatus('Isi nama dulu','err'); return; }
+  setStatus('Mengklaim…');
+  try{ await apiPost({action:'claim',name:myName(),count:parseInt($('claimN').value)||50});
+       await load(); $('filter').value='mine_pending'; applyFilter(); }
+  catch(e){ setStatus('Gagal klaim','err'); }
+};
+$('refresh').onclick=load;
+$('connect').onclick=()=>{ const u=$('apiUrl').value.trim(); if(u) API_URL=u; load(); };
+
+/* ---------- Statistik Tim ---------- */
+$('stats').onclick = () => {
+  if (rows.length === 0) {
+    setStatus('Belum ada data dimuat', 'err');
+    return;
+  }
+
+  // 1. Hitung jumlah berdasarkan nama petugas
+  const stats = {};
+  rows.forEach(r => {
+    const name = r.petugas ? r.petugas.trim() : 'Belum diambil';
+    if (!stats[name]) stats[name] = { claimed: 0, verified: 0 };
+    
+    stats[name].claimed++;
+    if (r.verified) {
+      stats[name].verified++;
+    }
+  });
+
+  // 2. Urutkan dari yang paling banyak menyelesaikan (verified)
+  const sortedNames = Object.keys(stats).sort((a, b) => stats[b].verified - stats[a].verified);
+
+  // 3. Buat tampilan HTML-nya
+  let html = '';
+  sortedNames.forEach(name => {
+    const s = stats[name];
+    const isUnassigned = name === 'Belum diambil';
+    html += `
+      <div class="stat-row">
+        <span class="stat-name" style="${isUnassigned ? 'color:var(--muted);font-weight:normal;' : ''}">${name}</span>
+        <span class="stat-count"><b>${s.verified}</b> selesai / ${s.claimed} klaim</span>
+      </div>
+    `;
+  });
+
+  $('statsBody').innerHTML = html;
+  $('statsModal').style.display = 'flex';
+};
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  if(e.key>='1'&&e.key<='7'){ toggle(LABELS[+e.key-1].key); e.preventDefault(); }
+  else if(e.key==='ArrowRight') move(1);
+  else if(e.key==='ArrowLeft') move(-1);
+  else if(e.key==='Enter'){ const r=cur(); if(r){ r.verified=1; scheduleSave(r);} move(1); }
+});
+
+/* auto-connect kalau API_URL sudah diisi developer */
+if(API_URL && API_URL!=="PASTE_WEB_APP_URL_HERE"){ $('setup').style.display='none'; load(); }
+</script>
+</body>
+</html>
